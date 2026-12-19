@@ -1,6 +1,12 @@
 extends XRToolsInteractableBody
 
 
+## Maximum time between two clicks for them to count as a double-click
+const DOUBLE_CLICK_TIME_MS := 500
+
+## Maximum distance in viewport pixels between the two clicks of a double-click
+const DOUBLE_CLICK_DISTANCE := 20.0
+
 ## Size of the 3D quad
 @export var screen_size := Vector2(3.0, 2.0)
 
@@ -28,6 +34,11 @@ var _mouse: Node3D
 
 # Last mouse position
 var _mouse_last := Vector2.ZERO
+
+# Pointer, time and position of the last mouse click, used to detect double-clicks
+var _last_click_pointer: Node3D
+var _last_click_time := -1
+var _last_click_at := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -161,6 +172,21 @@ func _report_mouse_down(at: Vector2) -> void:
 	var event := InputEventMouseButton.new()
 	event.button_index = 1
 	event.pressed = true
+
+	# Detect double-clicks from the same pointer, close in time and distance
+	var now := Time.get_ticks_msec()
+	event.double_click = (
+			_last_click_time >= 0
+			and _mouse == _last_click_pointer
+			and now - _last_click_time <= DOUBLE_CLICK_TIME_MS
+			and at.distance_to(_last_click_at) <= DOUBLE_CLICK_DISTANCE
+	)
+
+	# A click after a double-click starts a new double-click
+	_last_click_time = -1 if event.double_click else now
+	_last_click_at = at
+	_last_click_pointer = _mouse
+
 	event.position = at
 	event.global_position = at
 	event.button_mask = 1
